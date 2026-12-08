@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đua xe vượt địa hình</title><link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#120d24;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:'Pixelify Sans','Trebuchet MS',Verdana,sans-serif;color:#fff;user-select:none;overflow:hidden}
+#app{position:relative;width:min(100vw,177.7vh);aspect-ratio:16/9;overflow:hidden}canvas#c{width:100%;height:100%;image-rendering:pixelated;display:block}
+:root{--c:polygon(0 .5em,.5em .5em,.5em 0,calc(100% - .5em) 0,calc(100% - .5em) .5em,100% .5em,100% calc(100% - .5em),calc(100% - .5em) calc(100% - .5em),calc(100% - .5em) 100%,.5em 100%,.5em calc(100% - .5em),0 calc(100% - .5em))}
+.px{background:#2a1f4d;border:.3em solid #4b3a8c;clip-path:var(--c);padding:.7em 1em}
+.btn{font:inherit;font-weight:700;font-size:1em;border:0;background:#ffcf3f;color:#2a1f4d;padding:.45em .9em;box-shadow:inset 0 -.3em #d9a21b,inset 0 .2em #fff5b0;clip-path:var(--c);cursor:pointer}
+.btn:hover:not(:disabled){filter:brightness(1.1)}.btn:active:not(:disabled){transform:translateY(.15em)}.btn:disabled{background:#6b6485;box-shadow:inset 0 -.3em #4a4466;color:#b8b2cc;cursor:default}
+.btn.g{background:#5be37d;box-shadow:inset 0 -.3em #2fa84f,inset 0 .2em #c8ffd6}.btn.b{background:#6ab8ff;box-shadow:inset 0 -.3em #3a82c8,inset 0 .2em #d0eaff}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:1.5%;padding:2%}.hide{display:none!important}
+#hud{position:absolute;left:0;right:0;top:0;display:flex;gap:.6em;padding:.7em;pointer-events:none;font-weight:700;align-items:center}
+.pill{background:#120d24cc;border:.2em solid #fff3;padding:.15em .7em;clip-path:var(--c);white-space:nowrap}.bar{display:inline-block;width:7em;height:.9em;background:#3b2a1a;vertical-align:middle;margin-left:.4em;border:.15em solid #fff5}.bar b{display:block;height:100%;background:#ffb02e}
+.col{display:flex;flex-direction:column;gap:.6em;height:100%}.l{width:36%;align-items:center;justify-content:center;text-align:center}.r{width:60%;overflow:auto}
+#pv{width:14em;height:10.5em;image-rendering:pixelated;background:#8fd0ff;border:.3em solid #4b3a8c}
+.pc{display:flex;align-items:center;gap:.7em;background:#3a2c6b;padding:.2em .6em;margin-bottom:.3em;clip-path:var(--c)}.pc .pi{font-size:1.6em}.pc div.n{flex:1;line-height:1.15}.pc small{display:block;opacity:.75;font-size:.75em}
+.pips{letter-spacing:.1em;color:#ffcf3f;font-size:.85em}.sw{display:inline-block;width:1.8em;height:1.8em;margin:.15em;border:.2em solid #fff5;cursor:pointer;position:relative}.sw.on{border-color:#fff;outline:.2em solid #ffcf3f}.sw small{position:absolute;bottom:-1.2em;left:0;font-size:.6em;white-space:nowrap}
+h2{margin:.1em 0 .4em;font-size:1.4em;color:#ffcf3f}.big{font-size:3.4em;line-height:1}.qo{display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin-top:.7em}
+.qo .btn{font-size:1.15em;background:#fff;box-shadow:inset 0 -.3em #b9b3d0}.qo .btn.ok{background:#5be37d}.qo .btn.no{background:#ff6a6a}.qz{text-align:center;min-width:55%;max-width:70%}
+#toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);font-weight:700;font-size:1.3em;color:#ffcf3f;text-shadow:.1em .1em #000;pointer-events:none;white-space:nowrap}
+</style></head><body><div id="app"><canvas id="c" width="320" height="180"></canvas>
+<div id="hud" class="hide"><div class="pill" id="hc"></div><div class="pill" id="hd"></div><div class="pill" id="hb"></div><div class="pill"><span id="hh"></span>⛽<i class="bar"><b id="hf"></b></i></div></div>
+<div id="gar" class="ov"></div><div id="qz" class="ov hide"></div><div id="end" class="ov hide"></div><div id="toast"></div></div>
+<script src="words.js"></script><script>if(typeof DATA==='undefined')document.write('<script src="words_runner.js"><\/script>')</script>
+<script>
+if(typeof DATA==='undefined'){document.body.innerHTML='<p style="padding:2em;font:22px sans-serif;text-align:center">⚠️ Không tìm thấy <b>words.js</b>. Hãy đặt file bài học tên <b>words.js</b> cùng thư mục với index.html.</p>';throw 0}
+const $=s=>document.querySelector(s),R=Math.random,rn=n=>Math.floor(R()*n),pk=a=>a[rn(a.length)],shf=a=>a.map(v=>[R(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const WS=DATA.words,GR=DATA.groups,cv=$('#c'),g=cv.getContext('2d'),W=320,H=180,app=$('#app');g.imageSmoothingEnabled=false;
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),cm=(a,b,t)=>{const x=hex(a),y=hex(b);return'rgb('+x.map((v,i)=>Math.round(v+(y[i]-v)*t))+')'};
+const fit=()=>app.style.fontSize=app.clientWidth/62+'px';addEventListener('resize',fit);fit();
+/* ---- dữ liệu & lưu ---- */
+const PARTS=[{k:'eng',n:'Động cơ',i:'⚙️',d:'Chạy nhanh hơn'},{k:'tire',n:'Lốp xe',i:'🛞',d:'Bám đường, leo dốc, đi trên tuyết'},{k:'glass',n:'Kính chắn',i:'🛡️',d:'+1 lần chịu va chạm'},{k:'fuel',n:'Bình xăng',i:'⛽',d:'Chạy được lâu hơn'},{k:'susp',n:'Giảm xóc',i:'🔧',d:'Nhảy cao hơn'}];
+const COST=[10,25,45,70,100],PAINT=['#e8473a','#3a8de8','#f2b632','#3fc46a','#b45be0','#f4f4f4'],PCOST=8,KEY='rr_'+DATA.title;
+const BIO=[{n:'Đồng cỏ',s:['#5db4ff','#c4ecff'],t:'#5ec24a',m:'#8b5a2b',d:'#6b4423',f:'#86bb7e',g:1,v:1},{n:'Sa mạc',s:['#f0985a','#ffe2a6'],t:'#ecc86e',m:'#d4a24c',d:'#b9833a',f:'#dc9f62',g:.9,v:1},
+ {n:'Núi tuyết',s:['#8aa9d6','#eaf2ff'],t:'#ffffff',m:'#cfe0f5',d:'#9fb6d6',f:'#bccce6',g:.62,v:1},{n:'Mặt trăng',s:['#0a0c28','#2c2266'],t:'#c3c3d0',m:'#8c8c9e',d:'#5d5d72',f:'#4a4a6c',g:.8,v:.5,st:1}];
+let S={coin:30,lv:{eng:0,tire:0,glass:0,fuel:0,susp:0},paint:0,own:[0],best:0};
+try{const j=JSON.parse(localStorage.getItem(KEY));if(j)S={...S,...j,lv:{...S.lv,...j.lv}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let AC;const beep=(f,d=.1,t='square')=>{try{AC=AC||new AudioContext();const o=AC.createOscillator(),v=AC.createGain();o.type=t;o.frequency.value=f;v.gain.value=.04;o.connect(v);v.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}};
+const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.8;speechSynthesis.speak(u)}catch(e){}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.opacity=0,1400)};
+/* ---- vẽ pixel ---- */
+const circ=(c,x,y,r,col)=>{c.fillStyle=col;x=Math.round(x);y=Math.round(y);for(let d=-r;d<=r;d++){const w=Math.floor(Math.sqrt(r*r-d*d+r*.5));c.fillRect(x-w,y+d,w*2+1,1)}};
+const wr=()=>5+Math.round(S.lv.tire*.6),mx=()=>18+7*S.lv.fuel;
+let spr;function mkSpr(){spr=document.createElement('canvas');spr.width=60;spr.height=40;const c=spr.getContext('2d'),L=S.lv,col=PAINT[S.paint],dk=cm(col,'#000000',.35),lt=cm(col,'#ffffff',.4);
+ const r=(x,y,w,h,k)=>{c.fillStyle=k;c.fillRect(30+x,28+y,w,h)},gl=cm('#bfe6ff','#3ac8ff',L.glass/5);
+ r(-21,-6,42,8,col);r(-21,0,42,2,dk);r(-21,-6,42,1,lt);r(10,-8,10,2,col);r(-21,-8,7,2,col);r(-12,-15,24,8,col);r(-12,-16,24,2,lt);
+ r(-10,-14,9,6,gl);r(1,-14,9,6,gl);r(-1,-14,2,6,dk);r(-9,-13,2,2,'#fff');r(2,-13,2,2,'#fff');r(-1,-6,1,6,dk);r(19,-5,2,3,'#ffe27a');r(-22,-5,1,3,'#ff4a4a');
+ if(L.glass>=3)r(-12,-8,24,1,'#f2c14a');if(L.eng>=1)r(-25,-2,4,2,'#888');if(L.eng>=2)r(12,-10,5,2,dk);if(L.eng>=3)r(12,-11,5,3,'#333');
+ if(L.eng>=4){r(-24,-14,2,8,dk);r(-28,-15,10,2,col)}if(L.eng>=5)r(-21,-3,42,1,'#fff');r(-26,-4,4,3+L.fuel,'#e0b030');r(-26,-4,4,1,'#fff6')}
+const body=(c,x,y,a)=>{c.save();c.translate(Math.round(x),Math.round(y));c.rotate(a);c.drawImage(spr,-30,-28);c.restore()};
+const wheel=(c,x,y,sp)=>{const r=wr();circ(c,x,y,r,'#161616');circ(c,x,y,r-2,S.lv.tire>=3?'#f2c14a':'#c8ccd4');c.fillStyle='#555';for(let i=0;i<3;i++){const a=sp+i*2.094;c.fillRect(Math.round(x+Math.cos(a)*(r-3)),Math.round(y+Math.sin(a)*(r-3)),1,1)}c.fillRect(Math.round(x),Math.round(y),1,1)};
+const gy=x=>{x=Math.max(0,x);const f=Math.min(1,x/400),a=.5+Math.min(1,x/9000)*.8;return 122-f*a*(Math.sin(x*.012)*14+Math.sin(x*.031+2)*7+Math.sin(x*.0043)*18)};
+const bio=x=>BIO[Math.min(3,Math.floor(x/4000))],hs=i=>((i*2654435761)>>>0)%100;
+function scene(cx,t){const b=bio(cx+80);for(let i=0;i<6;i++){g.fillStyle=cm(b.s[0],b.s[1],i/5);g.fillRect(0,i*24,W,25)}
+ if(b.st)for(let i=0;i<40;i++){g.fillStyle=(i+(t*2|0))%7?'#fff':'#789';g.fillRect((i*83)%W,(i*37)%90,1,1)}
+ circ(g,250,34,10,b.st?'#e8e8f2':'#fff3a0');g.fillStyle=b.st?'#4a3f8f':'#fff';
+ for(let i=0;i<4;i++){const x=((i*110-cx*.08)%440+440)%440-60,y=18+i*14;g.fillRect(x,y,34,6);g.fillRect(x+6,y-4,20,5)}
+ g.fillStyle=b.f;for(let x=0;x<W;x++){const u=x+cx*.3,h=96+Math.sin(u*.02)*12+Math.sin(u*.055)*5;g.fillRect(x,h|0,1,H)}
+ for(let x=0;x<W;x++){const wx=cx+x,bb=bio(wx),y=gy(wx)|0;g.fillStyle=bb.t;g.fillRect(x,y,1,3);g.fillStyle=bb.m;g.fillRect(x,y+3,1,8);g.fillStyle=bb.d;g.fillRect(x,y+11,1,H);if(Math.floor(wx/9)%7==0){g.fillStyle=cm(bb.m,'#000000',.25);g.fillRect(x,y+14,1,2)}}
+ for(let i=Math.floor(cx/64)-1;i<cx/64+6;i++){const wx=i*64+hs(i)%30,x=wx-cx,y=gy(wx)|0,bb=bio(wx),h=hs(i*7);if(h<45)continue;const k=BIO.indexOf(bb);
+  if(k==0){g.fillStyle='#6b4423';g.fillRect(x-1,y-9,3,9);g.fillStyle='#2f8f3a';g.fillRect(x-7,y-19,15,10);g.fillStyle='#46b552';g.fillRect(x-4,y-24,9,6)}
+  else if(k==1){g.fillStyle='#2f8f3a';g.fillRect(x-1,y-16,3,16);g.fillRect(x-5,y-11,4,2);g.fillRect(x-5,y-14,2,5);g.fillRect(x+2,y-9,4,2);g.fillRect(x+4,y-12,2,5)}
+  else if(k==2){g.fillStyle='#6b4423';g.fillRect(x-1,y-4,3,4);for(let j=0;j<3;j++){g.fillStyle=j%2?'#e8f4ff':'#2f6b4a';g.fillRect(x-8+j*2,y-9-j*7,17-j*4,7)}}
+  else{g.fillStyle='#7c7c90';g.fillRect(x-5,y-5,11,5);g.fillStyle='#9a9ab0';g.fillRect(x-3,y-8,6,3)}}}
+/* ---- trạng thái ---- */
+let st='garage',cam=0,car,run,PT=[],last=0,T=0;
+const jump=()=>{if(st=='run'&&car.z==0){car.vz=Math.sqrt(2*520*(34+4*S.lv.susp));beep(520,.08);dust(car.x-10,car.y+6,4)}};
+addEventListener('keydown',e=>{if(e.code=='Space'||e.code=='ArrowUp'){e.preventDefault();jump()}});cv.addEventListener('pointerdown',jump);
+const dust=(x,y,n,c='#ddd')=>{for(let i=0;i<n;i++)PT.push({x,y,vx:(R()-.5)*50,vy:-R()*40,l:.5,c})};
+function go(){const free=S.coin<5;if(!free)S.coin-=5;save();mkSpr();car={x:100,v:0,z:0,vz:0,spin:0,inv:0,fuel:mx(),sh:S.lv.glass,ang:0,y:100,yr:0,yf:0};run={os:[],cs:[],sx:300,m:0,e:0,ok:0,no:0,str:0,why:''};PT=[];st='run';
+ $('#gar').classList.add('hide');$('#end').classList.add('hide');$('#hud').classList.remove('hide');toast(free?'Xe cũ chạy miễn phí! Chạm / Space để nhảy':'Chạm màn hình hoặc Space để nhảy!')}
+function finish(why,crash){if(st=='over')return;st='over';run.why=why;if(crash){dust(car.x,car.y,40,'#ff9a2e');beep(90,.4,'sawtooth')}
+ const d=Math.floor(car.x/10);if(d>S.best)S.best=d;save();setTimeout(()=>{$('#hud').classList.add('hide');endUI(d)},1100)}
+function ask(){st='quiz';const q=mkQ(),z=$('#qz');z.innerHTML=`<div class="px qz"><h2>🪙 Trả lời để nhận xu!</h2>${q.h}<div class="qo">${q.o.map(o=>`<button class="btn">${o}</button>`).join('')}</div></div>`;z.classList.remove('hide');beep(880,.08);
+ z.querySelectorAll('.qo .btn').forEach(b=>b.onclick=()=>{if(z.dataset.l)return;z.dataset.l=1;const ok=b.textContent==q.a;b.classList.add(ok?'ok':'no');if(!ok)z.querySelectorAll('.qo .btn').forEach(x=>x.textContent==q.a&&x.classList.add('ok'));
+  if(ok){const n=4+Math.min(run.str,5);run.str++;run.ok++;S.coin+=n;run.e+=n;car.fuel=Math.min(mx(),car.fuel+2.5);beep(1040,.15);toast('+'+n+' xu  ⛽+2.5s')}else{run.str=0;run.no++;beep(160,.25);toast('Chưa đúng! Đáp án: '+q.a)}
+  save();setTimeout(()=>{z.classList.add('hide');delete z.dataset.l;car.inv=1.2;st='run'},ok?700:1500)})}
+function mkQ(){const o=pk(WS),t=rn(4),G=GR[o.k],ot=()=>shf(WS.filter(x=>x!=o)).slice(0,3),sp=`<button class="btn" style="font-size:.9em;padding:.1em .5em" onclick="say('${o.w}')">🔊</button>`;
+ if(t==0)return{h:`<div class="big">${o.e}</div><div>${o.vi}</div><p>Chọn từ tiếng Anh đúng</p>`,a:o.w,o:shf([o.w,...ot().map(x=>x.w)])};
+ if(t==1)return{h:`<p>Tìm hình của <b style="font-size:1.6em">“${o.w}”</b> ${sp}</p>`,a:o.e,o:shf([o.e,...ot().map(x=>x.e)])};
+ if(t==2)return{h:`<p>Từ nào có âm <b style="font-size:1.6em">${G.s}</b> (${G.l})?</p>`,a:o.w,o:shf([o.w,...shf(WS.filter(x=>x.k!=o.k)).slice(0,3).map(x=>x.w)])};
+ return{h:`<p>“<b style="font-size:1.6em">${o.w}</b>” ${sp} có âm của chữ cái nào?</p>`,a:G.l,o:shf(Object.values(GR).map(x=>x.l))}}
+/* ---- cập nhật ---- */
+function upd(dt){const b=bio(car.x);car.fuel-=dt;if(car.inv>0)car.inv-=dt;const L=S.lv,vm=62+13*L.eng,grip=Math.min(1,b.g+L.tire*.1),sl=(gy(car.x+10)-gy(car.x-10))/20;
+ let tv=vm*(sl<0?Math.max(.25,1+sl*(1.3-.2*L.tire)):1+sl*.6)*grip;if(car.fuel<=0){car.fuel=0;tv=0}
+ if(car.z==0)car.v+=(tv-car.v)*Math.min(1,dt*(tv>car.v?1.2:2));car.x+=car.v*dt;car.spin+=car.v*dt/wr();
+ if(car.z>0||car.vz>0){car.vz-=520*b.v*dt;car.z+=car.vz*dt;if(car.z<=0){car.z=0;car.vz=0;dust(car.x,car.y+6,5)}}
+ const m=Math.floor(car.x/200);if(m>run.m){S.coin+=m-run.m;run.e+=m-run.m;run.m=m;save()}
+ while(run.sx<car.x+420){const r=R(),x=run.sx;if(r<.5)run.cs.push({x,o:14+rn(30),got:0});else if(r<.85&&x>600){const t=rn(3);run.os.push({x,t,w:[12,14,10][t],h:[9,12,9][t]})}run.sx+=60+rn(90)}
+ run.os=run.os.filter(o=>o.x>car.x-150);run.cs=run.cs.filter(c=>c.x>car.x-150);pose();
+ for(const o of run.os)if(!o.dead&&car.inv<=0&&Math.abs(o.x-car.x)<o.w/2+12&&car.z<o.h-1){if(car.sh>0){car.sh--;car.inv=1.6;o.dead=1;dust(o.x,gy(o.x)-6,14,'#aaa');beep(200,.2,'sawtooth');toast('🛡️ Kính đỡ va chạm!')}else return finish('💥 Va chạm!',1)}
+ for(const c of run.cs)if(!c.got&&Math.abs(c.x-car.x)<11&&Math.abs(gy(c.x)-c.o-car.y)<16){c.got=1;return ask()}
+ if(car.fuel<=0&&car.v<3)finish('⛽ Hết xăng!')}
+function pose(){const r=wr();car.yr=gy(car.x-13)-r-car.z;car.yf=gy(car.x+13)-r-car.z;car.ang=Math.atan2(car.yf-car.yr,26);car.y=(car.yr+car.yf)/2-3}
+function draw(dt){scene(cam,T);const cx=cam;
+ if(run)for(const o of run.os){if(o.dead)continue;const x=o.x-cx,y=gy(o.x)|0;if(o.t==0){g.fillStyle='#7a7a86';g.fillRect(x-6,y-6,12,6);g.fillStyle='#a2a2b2';g.fillRect(x-4,y-9,8,3)}else if(o.t==1){g.fillStyle='#b9783a';g.fillRect(x-7,y-12,14,12);g.fillStyle='#8a5522';g.fillRect(x-7,y-12,14,2);g.fillRect(x-7,y-1,14,1);g.fillRect(x-1,y-12,2,12)}else{g.fillStyle='#e86a2a';g.fillRect(x-5,y-3,10,3);g.fillRect(x-3,y-6,6,3);g.fillStyle='#fff';g.fillRect(x-3,y-5,6,1);g.fillStyle='#e86a2a';g.fillRect(x-1,y-9,2,3)}}
+ if(run)for(const c of run.cs){if(c.got)continue;const x=c.x-cx,y=gy(c.x)-c.o+Math.sin(T*4+c.x)*2,w=Math.round(Math.abs(Math.cos(T*4+c.x))*4);g.fillStyle='#b8780a';g.fillRect(x-w-1,y-5,w*2+3,10);g.fillStyle='#f7c030';g.fillRect(x-w,y-4,w*2+1,8);g.fillStyle='#ffe98a';g.fillRect(x-w,y-4,Math.max(1,w),2)}
+ if(car&&!(st=='over'&&run.why.includes('💥'))){const x=car.x-cx;if(!(car.inv>0&&(T*14|0)%2)){wheel(g,x-13,car.yr,car.spin);wheel(g,x+13,car.yf,car.spin);body(g,x,car.y,car.ang);if(car.sh>0){g.strokeStyle='#6af4ff88';g.beginPath();g.arc(x,car.y,22,0,6.3);g.stroke()}}}
+ for(const p of PT){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=60*dt;p.l-=dt;g.fillStyle=p.c;g.fillRect(p.x-cx,p.y,2,2)}PT=PT.filter(p=>p.l>0)}
+function hud(){$('#hc').textContent='🪙 '+S.coin;$('#hd').textContent='📏 '+Math.floor(car.x/10)+' m';$('#hb').textContent=bio(car.x).n;$('#hh').textContent='🛡️'.repeat(car.sh);$('#hf').style.width=car.fuel/mx()*100+'%'}
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;T+=dt;
+ if(st=='garage'){cam+=40*dt;draw(dt);pv(dt)}else{if(st=='run')upd(dt);else if(st=='over'&&car){car.v*=.9}if(st!='garage'){cam=Math.round(car.x-80);if(st!='quiz'&&st!='run')pose();draw(dt);hud()}}
+ requestAnimationFrame(loop)}
+/* ---- giao diện gara ---- */
+const pvc=document.createElement('canvas');pvc.width=64;pvc.height=48;pvc.id='pv';const pg=pvc.getContext('2d');pg.imageSmoothingEnabled=false;let ps=0;
+function pv(dt){ps+=dt*6;pg.fillStyle='#8fd0ff';pg.fillRect(0,0,64,48);pg.fillStyle='#5ec24a';pg.fillRect(0,36,64,12);pg.fillStyle='#8b5a2b';pg.fillRect(0,40,64,8);const r=wr(),y=36-r;body(pg,32,y-3+Math.round(Math.sin(ps)*.6),0);wheel(pg,19,y,ps);wheel(pg,45,y,ps)}
+function garage(){st='garage';mkSpr();car=null;$('#end').classList.add('hide');$('#hud').classList.add('hide');const o=$('#gar');o.classList.remove('hide');
+ o.innerHTML=`<div class="px col l"><h2>🏁 Gara của bạn</h2><div id="pvh"></div><div class="pill" style="margin-top:.3em">🪙 ${S.coin} xu</div><div>Kỷ lục: ${S.best} m</div><div id="pa"></div><button class="btn g" id="go">${S.coin<5?'▶ CHẠY MIỄN PHÍ':'▶ CHẠY! (🪙5)'}</button></div>
+ <div class="px col r"><h2>🔧 Nâng cấp xe</h2>${PARTS.map(p=>{const l=S.lv[p.k],c=COST[l];return`<div class="pc"><div class="pi">${p.i}</div><div class="n"><b>${p.n}</b><small>${p.d}</small><span class="pips">${'■'.repeat(l)}${'□'.repeat(5-l)}</span></div>${l>=5?'<b style="color:#5be37d">MAX</b>':`<button class="btn b" data-k="${p.k}" ${S.coin<c?'disabled':''}>🪙${c}</button>`}</div>`}).join('')}
+ <div class="pc"><div class="pi">🎨</div><div class="n"><b>Sơn xe</b><small>Chọn màu (mua mới 🪙${PCOST})</small><div style="padding-bottom:.9em">${PAINT.map((c,i)=>`<span class="sw ${S.paint==i?'on':''}" data-p="${i}" style="background:${c}">${S.own.includes(i)?'':'<small>🪙'+PCOST+'</small>'}</span>`).join('')}</div></div></div></div>`;
+ $('#pvh').append(pvc);$('#go').onclick=go;o.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,c=COST[S.lv[k]];if(S.coin>=c){S.coin-=c;S.lv[k]++;save();beep(900,.12);garage()}});
+ o.querySelectorAll('[data-p]').forEach(s=>s.onclick=()=>{const i=+s.dataset.p;if(!S.own.includes(i)){if(S.coin<PCOST)return toast('Chưa đủ xu!');S.coin-=PCOST;S.own.push(i)}S.paint=i;save();garage()})}
+function endUI(d){const e=$('#end');e.classList.remove('hide');e.innerHTML=`<div class="px" style="text-align:center;min-width:45%"><h2>${run.why}</h2><p class="big" style="font-size:2.4em">📏 ${d} m</p><p>${d>=S.best&&d>0?'🏆 Kỷ lục mới!':'Kỷ lục: '+S.best+' m'}<br>🪙 Kiếm được: <b>${run.e}</b> xu · Tổng: <b>${S.coin}</b><br>Trả lời: ✅ ${run.ok} · ❌ ${run.no}</p><button class="btn g" id="a1">${S.coin<5?'▶ Chạy miễn phí':'▶ Chạy lại (🪙5)'}</button> <button class="btn b" id="a2">🔧 Về gara</button></div>`;$('#a1').onclick=go;$('#a2').onclick=garage}
+garage();requestAnimationFrame(loop);
+</script></body></html>
